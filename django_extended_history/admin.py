@@ -10,6 +10,7 @@ from django.contrib.admin.models import DELETION, LogEntry
 from django.contrib.admin.utils import construct_change_message
 from django.contrib.auth.models import Permission
 from django.core import serializers
+from django.core.files import File
 from django.db import models
 from django.db.models import Q
 from django.urls import NoReverseMatch, reverse
@@ -33,6 +34,16 @@ logger = logging.getLogger(__name__)
 def safe_pk(pk: Any):
     """Return a representation of the primary key that is safe to be serialized to JSON later."""
     return pk if isinstance(pk, (int, str, bytes, bytearray)) else str(pk)
+
+
+def _display_new_value(value):
+    """Return a display string for a cleaned form value.
+
+    A File's own ``__str__`` is not its name for every subclass (``ContentFile`` returns "Raw content"), so files are shown by name.
+    """
+    if isinstance(value, File):
+        return value.name or str(value)
+    return str(value)
 
 
 def _resolve_old_value(field_obj, initial_value):
@@ -168,7 +179,7 @@ class DjangoExtendedHistory:
                             elif hasattr(form.fields[field].widget, 'input_type') and form.fields[field].widget.input_type == "password":
                                 new_values["value"] = PASSWORD_MASK
                             else:
-                                new_values["value"] = str(form.cleaned_data[field])
+                                new_values["value"] = _display_new_value(form.cleaned_data[field])
                             field_values = {"new": new_values}
 
                         if not add:
@@ -215,7 +226,7 @@ class DjangoExtendedHistory:
                                         if added:
                                             changed_field_content["added"] = added
                                     else:
-                                        changed_field_content = {"old": old_resolved, "new": str(initial_form.cleaned_data[field])}
+                                        changed_field_content = {"old": old_resolved, "new": _display_new_value(initial_form.cleaned_data[field])}
                                     changed_fields_list.append({field: changed_field_content})
 
                                 change_form_list.append({str(changed_object._meta.model_name): str(changed_object), "fields": changed_fields_list})

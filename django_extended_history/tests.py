@@ -46,7 +46,7 @@ from django.db import models
 from django.test import TestCase, RequestFactory
 from django.urls import reverse, NoReverseMatch
 
-from django_extended_history.admin import DjangoExtendedHistory, LogEntryAdmin, safe_pk, _resolve_old_value
+from django_extended_history.admin import DjangoExtendedHistory, LogEntryAdmin, safe_pk, _display_new_value, _resolve_old_value
 
 # The admin calls log_deletion before Django 5.1 and log_deletions from 5.1 on.
 # log_deletion relies on LogEntryManager.log_action, removed in Django 6.0;
@@ -140,6 +140,20 @@ class TestSafePk(TestCase):
             def __str__(self):
                 return "complex-pk"
         self.assertEqual(safe_pk(ComplexPk()), "complex-pk")
+
+
+class TestDisplayNewValue(TestCase):
+
+    def test_content_file_shown_by_name(self):
+        from django.core.files.base import ContentFile
+        self.assertEqual(_display_new_value(ContentFile(b'x', name='logo.webp')), 'logo.webp')
+
+    def test_unnamed_content_file_falls_back_to_str(self):
+        from django.core.files.base import ContentFile
+        self.assertEqual(_display_new_value(ContentFile(b'x')), 'Raw content')
+
+    def test_plain_value_is_str(self):
+        self.assertEqual(_display_new_value(5), '5')
 
 
 # ---------------------------------------------------------------------------
